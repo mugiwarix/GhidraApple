@@ -504,9 +504,9 @@ class Demangler {
             pushNode(ty)
         }
 
-        // Try symbolic references
-        popNode(NodeKind.ProtocolSymbolicReference)?.let { return it }
-        popNode(NodeKind.ObjectiveCProtocolSymbolicReference)?.let { return it }
+        // Try symbolic references - wrap them in Type to match Swift's AST
+        popNode(NodeKind.ProtocolSymbolicReference)?.let { return createType(it) }
+        popNode(NodeKind.ObjectiveCProtocolSymbolicReference)?.let { return createType(it) }
 
         // Fallback: construct a Protocol from name and context
         val name = popNode { isDeclName(it) } ?: return null
@@ -1135,6 +1135,32 @@ class Demangler {
         // No args at this level = nothing to do
         if (args.numChildren == 0) return resultNominal
 
+        // Check if this is a nested type (has more than just context as children)
+        // For nested types like Dictionary.Keys<A, B>, the args belong to the parent (Dictionary),
+        // not the nested type (Keys). So we build: Structure(BoundGenericStructure(Dictionary, args), Identifier("Keys"))
+        if (resultNominal.numChildren > 1) {
+            val nominalContext = resultNominal.getChild(0)
+            val contextBoundKind = when (nominalContext.kind) {
+                NodeKind.Class -> NodeKind.BoundGenericClass
+                NodeKind.Structure -> NodeKind.BoundGenericStructure
+                NodeKind.Enum -> NodeKind.BoundGenericEnum
+                NodeKind.Protocol -> NodeKind.BoundGenericProtocol
+                NodeKind.OtherNominalType -> NodeKind.BoundGenericOtherNominalType
+                NodeKind.TypeAlias -> NodeKind.BoundGenericTypeAlias
+                else -> null
+            }
+            if (contextBoundKind != null) {
+                // Apply generics to the context (parent type), not the whole nested type
+                val boundContext = createWithChildren(contextBoundKind, createType(nominalContext), args)
+                // Rebuild the nominal with the bound context as first child
+                val newNominal = createWithChild(resultNominal.kind, boundContext) ?: return null
+                for (i in 1 until resultNominal.numChildren) {
+                    newNominal.addChild(resultNominal.getChild(i))
+                }
+                return newNominal
+            }
+        }
+
         val boundKind = when (resultNominal.kind) {
             NodeKind.Class -> NodeKind.BoundGenericClass
             NodeKind.Structure -> NodeKind.BoundGenericStructure
@@ -1172,12 +1198,17 @@ class Demangler {
             sig.addChild(createNode(NodeKind.DependentGenericParamCount, 1))
         }
 
+        // Remember how many param counts we have
+        val numCounts = sig.numChildren
+
         // Pop requirements
         while (true) {
             val req = popNode { isRequirement(it) } ?: break
             sig.addChild(req)
         }
-        sig.reverseChildren()
+
+        // Only reverse the requirements portion, keeping param counts in order at the front
+        sig.reverseChildren(numCounts)
 
         return sig
     }
@@ -1187,7 +1218,8 @@ class Demangler {
             val depth = demangleIndex()
             val index = demangleIndex()
             if (depth < 0 || index < 0) return null
-            return getDependentGenericParamType(depth, index)
+            // Depth is 1-indexed in Swift's output (d__ means depth=1, index=0)
+            return getDependentGenericParamType(depth + 1, index)
         }
         if (nextIf('z')) {
             return getDependentGenericParamType(0, 0)
@@ -1535,7 +1567,12 @@ class Demangler {
         val protoList = createNode(NodeKind.ProtocolList)
         val typeList = createNode(NodeKind.TypeList)
 
+        // Pop protocols until we hit EmptyList/FirstElementMarker or run out
         while (true) {
+            // EmptyList marks the end of the protocol list (empty list case)
+            if (popNode(NodeKind.EmptyList) != null) break
+            // FirstElementMarker separates protocols in a list
+            if (popNode(NodeKind.FirstElementMarker) != null) continue
             val proto = popProtocol() ?: break
             typeList.addChild(proto)
         }
@@ -1558,10 +1595,10 @@ class Demangler {
      */
     private fun buildProtocolConformance(): Node? {
         val module = popModule()
-        val proto = popProtocol()
+        val proto = popProtocol()  // Already returns Type-wrapped protocol
         val type = popNode(NodeKind.Type)
         if (type == null || proto == null) return null
-        return createWithChildren(NodeKind.ProtocolConformance, type, createType(proto), module)
+        return createWithChildren(NodeKind.ProtocolConformance, type, proto, module)
     }
 
     private fun demangleConcreteProtocolConformance(): Node? {
@@ -2102,8 +2139,16 @@ class Demangler {
                 val conformance = popProtocolConformance() ?: buildProtocolConformance()
                 createWithChild(NodeKind.GenericProtocolWitnessTableInstantiationFunction, conformance)
             }
-            'l' -> createWithChild(NodeKind.LazyProtocolWitnessTableAccessor, popProtocol())
-            'L' -> createWithChild(NodeKind.LazyProtocolWitnessTableCacheVariable, popProtocol())
+            'l' -> {
+                val type = popNode(NodeKind.Type) ?: return null
+                val conformance = popProtocolConformance() ?: buildProtocolConformance() ?: return null
+                createWithChildren(NodeKind.LazyProtocolWitnessTableAccessor, type, conformance)
+            }
+            'L' -> {
+                val type = popNode(NodeKind.Type) ?: return null
+                val conformance = popProtocolConformance() ?: buildProtocolConformance() ?: return null
+                createWithChildren(NodeKind.LazyProtocolWitnessTableCacheVariable, type, conformance)
+            }
             'a' -> {
                 val conformance = popProtocolConformance() ?: buildProtocolConformance()
                 createWithChild(NodeKind.ProtocolWitnessTableAccessor, conformance)
@@ -2273,7 +2318,13 @@ class Demangler {
             }
             'L' -> {
                 val type = popNode(NodeKind.Type) ?: return null
-                createWithChild(NodeKind.KeyPathEqualsThunkHelper, type)
+                // Check if this is a protocol type - then it's ProtocolRequirementsBaseDescriptor
+                val child = if (type.numChildren > 0) type.getFirstChild() else null
+                if (child?.kind == NodeKind.Protocol || child?.kind == NodeKind.ProtocolSymbolicReference) {
+                    createWithChild(NodeKind.ProtocolRequirementsBaseDescriptor, type)
+                } else {
+                    createWithChild(NodeKind.KeyPathEqualsThunkHelper, type)
+                }
             }
             'H' -> {
                 val type = popNode(NodeKind.Type) ?: return null
