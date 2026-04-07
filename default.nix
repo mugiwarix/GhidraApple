@@ -2,13 +2,12 @@
   lib,
   ghidra,
   gradle,
-  src ? ./.,
-  version ? "unstable",
 }:
 
 ghidra.buildGhidraExtension (finalAttrs: {
   pname = "GhidraApple";
-  inherit src version;
+  version = "unstable";
+  src = ./.;
 
   mitmCache = gradle.fetchDeps {
     pkg = finalAttrs.finalPackage;
