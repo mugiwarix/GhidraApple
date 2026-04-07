@@ -1,3 +1,5 @@
+import org.gradle.api.tasks.bundling.Zip
+
 // This cannot be used inside the `plugins` block, but can (and is) used elsewhere and
 //  should match the version used inside the `plugins` block.
 val kotlinVersion = "1.9.23"
@@ -76,6 +78,10 @@ idea {
         isDownloadJavadoc = true
         isDownloadSources = true
     }
+}
+
+tasks.named<Zip>("buildExtension") {
+    exclude("default.nix", "deps.json", "flake.lock", "flake.nix")
 }
 
 // ----------------------END "DO NOT MODIFY" SECTION-------------------------------

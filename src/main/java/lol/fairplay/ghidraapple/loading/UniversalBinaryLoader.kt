@@ -1,14 +1,10 @@
 package lol.fairplay.ghidraapple.loading
 
-import ghidra.app.util.Option
 import ghidra.app.util.bin.ByteProvider
-import ghidra.app.util.importer.MessageLog
-import ghidra.app.util.opinion.LoadSpec
 import ghidra.app.util.opinion.Loaded
+import ghidra.app.util.opinion.Loader
 import ghidra.app.util.opinion.MachoLoader
-import ghidra.framework.model.Project
 import ghidra.program.model.listing.Program
-import ghidra.util.task.TaskMonitor
 
 class UniversalBinaryLoader : MachoLoader() {
     override fun getPreferredFileName(byteProvider: ByteProvider): String {
@@ -25,14 +21,12 @@ class UniversalBinaryLoader : MachoLoader() {
     }
 
     override fun postLoadProgramFixups(
-        loadedPrograms: List<Loaded<Program>>?,
-        project: Project,
-        loadSpec: LoadSpec,
-        options: List<Option>,
-        messageLog: MessageLog,
-        monitor: TaskMonitor,
+        loadedPrograms: MutableList<Loaded<Program>>?,
+        importerSettings: Loader.ImporterSettings,
     ) {
-        super.postLoadProgramFixups(loadedPrograms, project, loadSpec, options, messageLog, monitor)
+        super.postLoadProgramFixups(loadedPrograms, importerSettings)
+        val project = importerSettings.project() ?: return
+
         if (loadedPrograms != null) {
             for (loaded in loadedPrograms) {
                 // The actual program is wrapped, so we need to unwrap it.
