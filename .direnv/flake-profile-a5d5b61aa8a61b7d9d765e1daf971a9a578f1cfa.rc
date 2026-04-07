@@ -39,7 +39,7 @@ NIX_CC='/nix/store/hb2bs5fg5wkm04x565737qd5nh2hy5nk-gcc-wrapper-15.2.0'
 export NIX_CC
 NIX_CC_WRAPPER_TARGET_HOST_x86_64_unknown_linux_gnu='1'
 export NIX_CC_WRAPPER_TARGET_HOST_x86_64_unknown_linux_gnu
-NIX_CFLAGS_COMPILE=' -frandom-seed=zhpxc3hivk -isystem /nix/store/kiaiabxhnl2a15zpiamqvg13wfx1ikal-openjdk-21.0.10+7/include -isystem /nix/store/kiaiabxhnl2a15zpiamqvg13wfx1ikal-openjdk-21.0.10+7/include'
+NIX_CFLAGS_COMPILE=' -frandom-seed=v1dhrka400 -isystem /nix/store/kiaiabxhnl2a15zpiamqvg13wfx1ikal-openjdk-21.0.10+7/include -isystem /nix/store/kiaiabxhnl2a15zpiamqvg13wfx1ikal-openjdk-21.0.10+7/include'
 export NIX_CFLAGS_COMPILE
 NIX_ENFORCE_NO_NATIVE='1'
 export NIX_ENFORCE_NO_NATIVE
@@ -145,7 +145,7 @@ mesonFlags=''
 export mesonFlags
 mitmCache='/nix/store/6m7hqihx8vyj2diqv2h904s5zvvg1gjq-GhidraApple-deps'
 export mitmCache
-name='GhidraApple-unstable-20260407160349-52be587-env'
+name='GhidraApple-unstable-env'
 export name
 nativeBuildInputs='/nix/store/2x87m8sh0cm6qbh2myjppisxcb3j961m-unzip-6.0 /nix/store/kiaiabxhnl2a15zpiamqvg13wfx1ikal-openjdk-21.0.10+7 /nix/store/kp833bfvazvbddp3d42rz2h90q7m0gnm-gradle-8.14.4'
 export nativeBuildInputs
@@ -195,7 +195,7 @@ export propagatedNativeBuildInputs
 declare -a propagatedTargetDepFiles=('propagated-target-target-deps' )
 shell='/nix/store/v8sa6r6q037ihghxfbwzjj4p59v2x0pv-bash-5.3p9/bin/bash'
 export shell
-src='/nix/store/spkvm83l2wm55j6arwhi2bzwz4ldvqib-source'
+src='/nix/store/mba0dgr5vik3yw2b98zrw2rqfx3na5j3-source'
 export src
 stdenv='/nix/store/gvq9hvvnmkvrk27mba0jjjppj068z55x-stdenv-linux'
 export stdenv
@@ -204,7 +204,7 @@ export strictDeps
 system='x86_64-linux'
 export system
 declare -a unpackCmdHooks=('_tryUnzip' '_defaultUnpack' )
-version='unstable-20260407160349-52be587'
+version='unstable'
 export version
 _activatePkgs ()
 {
